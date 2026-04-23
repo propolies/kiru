@@ -8,5 +8,6 @@ export * from "./components/separator.js"
 export * from "./components/slider.js"
 export * from "./components/switch.js"
 export * from "./components/tabs.js"
+export * from "./components/drawer.js"
 
 export type { Orientation, Direction } from "./types"

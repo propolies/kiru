@@ -161,11 +161,11 @@ button:focus-visible {
   outline: none !important;
 }
 
-.accordion-trigger>.accordion-chevron {
+.accordion-trigger > .accordion-chevron {
   transition: transform var(--animation-speed) var(--animation-type);
 }
 
-.accordion-trigger[data-state="open"]>.accordion-chevron {
+.accordion-trigger[data-state="open"] > .accordion-chevron {
   transform: rotate(180deg);
 }
 
@@ -174,7 +174,7 @@ button:focus-visible {
   overflow: hidden;
 }
 
-.accordion-content>.inner {
+.accordion-content > .inner {
   padding: 0.5rem;
 }
 
@@ -430,4 +430,17 @@ button:focus-visible {
 .separator-vertical {
   width: 1px;
   height: 1.25rem;
+}
+
+/* Drawer */
+
+.drawer-container {
+  transform: translateY(var(--translate-y));
+  transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+
+  &[data-swiping] {
+    user-select: none;
+    transition-duration: 0ms;
+  }
 }

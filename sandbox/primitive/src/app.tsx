@@ -8,11 +8,13 @@ import { SliderDemo } from "./components/demos/slider-demo"
 import { SwitchDemo } from "./components/demos/switch-demo"
 import { ProgressDemo } from "./components/demos/progress-demo"
 import { SeparatorDemo } from "./components/demos/separator-demo"
+import { DrawerDemo } from "./components/demos/drawer-demo"
 
 const demos = {
   accordion: AccordionDemo,
   checkbox: CheckboxDemo,
   collapsible: CollapsibleDemo,
+  drawer: DrawerDemo,
   radioGroup: RadioGroupDemo,
   progress: ProgressDemo,
   separator: SeparatorDemo,
@@ -46,6 +48,7 @@ export const App = () => {
         <option value="accordion">Accordion</option>
         <option value="checkbox">Checkbox</option>
         <option value="collapsible">Collapsible</option>
+        <option value="drawer">Drawer</option>
         <option value="radioGroup">Radio Group</option>
         <option value="progress">Progress</option>
         <option value="separator">Separator</option>
@@ -68,6 +71,8 @@ const DemoOutlet = () => {
       return <demos.checkbox />
     case "collapsible":
       return <demos.collapsible />
+    case "drawer":
+      return <demos.drawer />
     case "radioGroup":
       return <demos.radioGroup />
     case "progress":
