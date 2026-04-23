@@ -90,7 +90,8 @@ const CollapsibleRoot: CollapsibleRoot = () => {
     "data-disabled": Kiru.computed(() => (disabled.value ? "" : undefined)),
   }
 
-  return ({ children, asChild, onOpenChange, ...props }) => {
+  return ({ children, defaultOpen, asChild, onOpenChange, ...props }) => {
+    void defaultOpen
     if (asChild && isElement(children)) {
       return (
         <CollapsibleRootContext value={ctx}>
@@ -177,7 +178,7 @@ const CollapsibleContent: CollapsibleContent = () => {
 
   const attrs = {
     id: contentId,
-    ref: refProxy.ref,
+    ref: refProxy,
     hidden,
     role: "region",
     "aria-labelledby": triggerId,
@@ -186,7 +187,6 @@ const CollapsibleContent: CollapsibleContent = () => {
   }
 
   return ({ children, asChild, ...props }) => {
-    refProxy.update(props)
     const isHidden = hidden.value
     if (asChild && isElement(children)) {
       const { children: childChildren, ...childProps } = children.props
