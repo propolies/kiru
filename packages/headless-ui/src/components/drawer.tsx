@@ -1,19 +1,87 @@
 import * as Kiru from "kiru"
-import { createContext } from "../utils"
+import { createContext, createRefProxy } from "../utils"
+
+type SwipeDirection = "up" | "down" | "left" | "right"
+
+const swipeDirectionMap = {
+  up: {
+    axis: "y",
+    sign: -1,
+  },
+  down: {
+    axis: "y",
+    sign: 1,
+  },
+  left: {
+    axis: "x",
+    sign: -1,
+  },
+  right: {
+    axis: "x",
+    sign: 1,
+  },
+} as const
+
+function getSwipeTranslation(delta: number, swipeDirection: SwipeDirection) {
+  switch (swipeDirection) {
+    case "left":
+    case "up": {
+      const movement = Math.min(delta, 0)
+      const excess = Math.max(delta, 0) / 50
+      return movement + excess
+    }
+    case "right":
+    case "down": {
+      const movement = Math.max(delta, 0)
+      const excess = Math.min(delta, 0) / 50
+      return movement + excess
+    }
+  }
+}
+
+/**
+ * @returns whether or not the drawer should close
+ */
+function handleSwipeRelease(
+  e: PointerEvent,
+  delta: number,
+  events: { offset: number; time: number }[],
+  element: HTMLElement,
+  swipeDirection: SwipeDirection
+): boolean {
+  const sign = swipeDirectionMap[swipeDirection].sign
+  const axis = swipeDirectionMap[swipeDirection].axis
+
+  // Slow Release
+  const offset = axis == "x" ? "offsetWidth" : "offsetHeight"
+  if (sign * delta > element[offset] / 2) return true
+
+  // Quick Release
+  if (!e.target || !element.contains(e.target as Node)) return false
+
+  const now = performance.now()
+  events = events.filter((event) => event.time > now - 50)
+  const start = events[0]?.offset
+  const end = events.at(-1)?.offset
+  if (!start || !end) return false
+
+  return sign * (start - end + 40) < 0
+}
 
 interface DrawerRootContextType {
   attrs: {
     "data-swiping": Kiru.Signal<"" | undefined>
+    "data-state": Kiru.Signal<"open" | "closed">
   }
+  swipeDirection: SwipeDirection
 }
 
 const [DrawerRootContext, useDrawerRoot] =
   createContext<DrawerRootContextType>("DrawerRootContext")
 
-let open = Kiru.signal(true)
-
 interface DrawerRootProps {
   children?: JSX.Children
+  swipeDirection: SwipeDirection
 }
 
 interface DrawerRoot {
@@ -21,73 +89,17 @@ interface DrawerRoot {
 }
 
 const DrawerRoot: DrawerRoot = () => {
-  let containerRef = Kiru.ref<HTMLDivElement>(null)
+  const $ = Kiru.setup<DrawerRootProps>()
   let ctx: DrawerRootContextType = {
     attrs: {
       "data-swiping": Kiru.signal(undefined),
+      "data-state": Kiru.signal("closed"),
     },
-  }
-
-  window.addEventListener("pointerdown", (e) => {
-    const container = containerRef.current
-    if (
-      container &&
-      !container.contains(e.target as Node) &&
-      !e.defaultPrevented
-    ) {
-      open.value = false
-    }
-  })
-
-  function onpointerdown(e: globalThis.Kiru.PointerEvent<HTMLDivElement>) {
-    if (e.currentTarget !== e.target) return
-    e.preventDefault()
-
-    const direction = "y"
-
-    const initial = e[direction]
-    let last = initial
-
-    function onpointermove(e: PointerEvent) {
-      // const d = e[direction] - last
-      last = e[direction]
-      const movement =
-        Math.max(e[direction] - initial, 0) +
-        Math.min(e[direction] - initial, 0) / 20
-      containerRef.current!.style.setProperty("--translate-y", `${movement}px`)
-      ctx.attrs["data-swiping"].value = ""
-    }
-
-    function onpointerup(_e: PointerEvent) {
-      containerRef.current!.style.removeProperty("--translate-y")
-      ctx.attrs["data-swiping"].value = undefined
-      window.removeEventListener("pointerup", onpointerup)
-      window.removeEventListener("pointermove", onpointermove)
-    }
-
-    window.addEventListener("pointerup", onpointerup)
-    window.addEventListener("pointermove", onpointermove)
+    swipeDirection: $.props.swipeDirection,
   }
 
   return ({ children }) => (
-    <>
-      <DrawerRootContext value={ctx}>
-        {children}
-        <Kiru.Show when={open}>
-          <Kiru.Portal container={document.body}>
-            <div
-              ref={containerRef}
-              onpointerdown={onpointerdown}
-              className="drawer-container"
-              style="width: 100%; height: 300px; background-color: red; position: fixed; bottom: 0px;"
-              {...ctx}
-            >
-              <p style="width: fit-content;">content</p>
-            </div>
-          </Kiru.Portal>
-        </Kiru.Show>
-      </DrawerRootContext>
-    </>
+    <DrawerRootContext value={ctx}>{children}</DrawerRootContext>
   )
 }
 
@@ -104,7 +116,7 @@ const DrawerTrigger: DrawerTrigger = () => {
   return ({ children }) => (
     <button
       onclick={() => {
-        open.value = true
+        ctx.attrs["data-state"].value = "open"
       }}
       {...ctx.attrs}
     >
@@ -113,17 +125,94 @@ const DrawerTrigger: DrawerTrigger = () => {
   )
 }
 
-interface DrawerViewportProps {
-  children?: JSX.Children
+interface DrawerPopupProps extends Kiru.ElementProps<"div"> {}
+
+interface DrawerPopup {
+  (props: DrawerPopupProps): (props: DrawerPopupProps) => JSX.Element
 }
 
-interface DrawerViewport {
-  (props: DrawerViewportProps): (props: DrawerViewportProps) => JSX.Element
-}
-
-const DrawerViewport: DrawerViewport = () => {
+const DrawerPopup: DrawerPopup = () => {
   const ctx = useDrawerRoot()
-  return ({ children }) => <div {...ctx.attrs}>{children}</div>
+  const $ = Kiru.setup<DrawerPopupProps>()
+
+  const containerRef = createRefProxy<HTMLDivElement | null>()
+
+  window.addEventListener("pointerdown", (e) => {
+    const container = containerRef.current
+    if (
+      container &&
+      !container.contains(e.target as Node) &&
+      !e.defaultPrevented
+    ) {
+      ctx.attrs["data-state"].value = "closed"
+    }
+  })
+
+  function onpointerdown(e: globalThis.Kiru.PointerEvent<HTMLDivElement>) {
+    $.props.onpointerdown?.(e)
+    if (e.defaultPrevented) return
+
+    if (e.currentTarget !== e.target) return
+    e.preventDefault()
+
+    ctx.attrs["data-swiping"].value = ""
+
+    const axis = swipeDirectionMap[ctx.swipeDirection].axis
+
+    const initial = e[axis]
+    let events: { offset: number; time: number }[] = []
+
+    function onpointermove(e: PointerEvent) {
+      events.push({
+        offset: e[axis],
+        time: performance.now(),
+      })
+      if (events.length > 500) events.shift()
+
+      const translate = getSwipeTranslation(
+        e[axis] - initial,
+        ctx.swipeDirection
+      )
+      containerRef.current!.style.setProperty(`--translate`, `${translate}px`)
+    }
+
+    function onpointerup(e: PointerEvent) {
+      const shouldClose = handleSwipeRelease(
+        e,
+        e[axis] - initial,
+        events,
+        containerRef.current!,
+        ctx.swipeDirection
+      )
+
+      ctx.attrs["data-state"].value = shouldClose ? "closed" : "open"
+
+      containerRef.current!.style.removeProperty("--translate")
+      ctx.attrs["data-swiping"].value = undefined
+      window.removeEventListener("pointerup", onpointerup)
+      window.removeEventListener("pointermove", onpointermove)
+    }
+
+    window.addEventListener("pointerup", onpointerup)
+    window.addEventListener("pointermove", onpointermove)
+  }
+
+  return ({ children, ...props }) => (
+    <Kiru.Show when={true}>
+      <div
+        ref={containerRef}
+        {...props}
+        onpointerdown={onpointerdown}
+        {...ctx.attrs}
+      >
+        {children}
+      </div>
+    </Kiru.Show>
+  )
 }
 
-export const Drawer = { Root: DrawerRoot, Trigger: DrawerTrigger }
+export const Drawer = {
+  Root: DrawerRoot,
+  Trigger: DrawerTrigger,
+  Popup: DrawerPopup,
+}

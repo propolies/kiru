@@ -172,7 +172,6 @@ button:focus-visible {
 
 .accordion-content {
   background-color: #222;
-
 }
 
 .collapsible-content {
@@ -445,12 +444,65 @@ button:focus-visible {
 /* Drawer */
 
 .drawer-container {
-  transform: translateY(var(--translate-y));
+  transform: translateY(var(--translate));
   transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform;
+  transition-duration: calc(400ms);
 
   &[data-swiping] {
     user-select: none;
     transition-duration: 0ms;
+  }
+
+  &[data-state="closed"] {
+    transform: translateY(calc(100%));
+  }
+}
+
+.drawer-container-up {
+  transform: translateY(var(--translate));
+  transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  transition-duration: calc(400ms);
+
+  &[data-swiping] {
+    user-select: none;
+    transition-duration: 0ms;
+  }
+
+  &[data-state="closed"] {
+    transform: translateY(calc(-100%));
+  }
+}
+
+.drawer-container-left {
+  transform: translateX(var(--translate));
+  transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  transition-duration: calc(400ms);
+
+  &[data-swiping] {
+    user-select: none;
+    transition-duration: 0ms;
+  }
+
+  &[data-state="closed"] {
+    transform: translateX(calc(-100%));
+  }
+}
+
+.drawer-container-right {
+  transform: translateX(var(--translate));
+  transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  transition-duration: calc(400ms);
+
+  &[data-swiping] {
+    user-select: none;
+    transition-duration: 0ms;
+  }
+
+  &[data-state="closed"] {
+    transform: translateX(calc(100%));
   }
 }
